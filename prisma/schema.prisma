@@ -1,0 +1,563 @@
+// Esquema tomado del diagrama ER de SiFumiga.
+// Las tablas se guardan en minúsculas. Los campos marcados UK en el
+// diagrama son únicos. Los marcados FK apuntan a la tabla del mismo nombre.
+// REPORTES.tipo_id está marcado como FK, pero el diagrama no incluye
+// la tabla de catálogo a la que apunta, así que queda como entero suelto.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Rol {
+  id     Int    @id @default(autoincrement())
+  nombre String @unique
+
+  usuarios Usuario[]
+
+  @@map("roles")
+}
+
+model Usuario {
+  id           Int     @id @default(autoincrement())
+  rolId        Int     @map("rol_id")
+  nombre       String
+  email        String  @unique
+  passwordHash String  @map("password_hash")
+  activo       Boolean @default(true)
+
+  rol                  Rol               @relation(fields: [rolId], references: [id])
+  sesiones             Sesion[]
+  serviciosResponsable Servicio[]        @relation("ServicioResponsable")
+  inspecciones         Inspeccion[]      @relation("InspeccionTecnico")
+  firmas               Firma[]
+  serviciosAsignados   ServicioTecnico[]
+  auditorias           AuditoriaEvento[]
+
+  @@index([rolId])
+  @@map("usuarios")
+}
+
+/// Sesión de refresh token. Solo se guarda el hash del token.
+model Sesion {
+  id               Int       @id @default(autoincrement())
+  jti              String    @unique
+  usuarioId        Int       @map("usuario_id")
+  tokenHash        String    @unique @map("token_hash")
+  familiaId        String    @map("familia_id")
+  expiraEn         DateTime  @map("expira_en")
+  revocadaEn       DateTime? @map("revocada_en")
+  motivoRevocacion String?   @map("motivo_revocacion")
+  creadaEn         DateTime  @default(now()) @map("creada_en")
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@index([usuarioId])
+  @@index([familiaId])
+  @@map("sesiones")
+}
+
+model Cliente {
+  id              Int     @id @default(autoincrement())
+  razonSocial     String  @map("razon_social")
+  nombreComercial String  @map("nombre_comercial")
+  rfc             String
+  telefono        String
+  email           String
+  activo          Boolean @default(true)
+
+  instalaciones Instalacion[]
+
+  @@map("clientes")
+}
+
+model Instalacion {
+  id             Int     @id @default(autoincrement())
+  clienteId      Int     @map("cliente_id")
+  nombre         String
+  direccion      String  @db.Text
+  contactoNombre String  @map("contacto_nombre")
+  activo         Boolean @default(true)
+
+  cliente      Cliente                 @relation(fields: [clienteId], references: [id])
+  servicios    Servicio[]
+  dispositivos Dispositivo[]
+  movimientos  DispositivoMovimiento[]
+
+  @@index([clienteId])
+  @@map("instalaciones")
+}
+
+model TipoDispositivo {
+  id     Int    @id @default(autoincrement())
+  codigo String @unique
+  nombre String
+
+  dispositivos Dispositivo[]
+  organismos   TipoDispositivoOrganismo[]
+  acciones     TipoDispositivoAccion[]
+  cambios      TipoDispositivoCambio[]
+  condiciones  TipoDispositivoCondicion[]
+  correctivas  TipoDispositivoAccionCorrectiva[]
+  evidencias   TipoDispositivoOrganismoEvidencia[]
+  plaguicidas  TipoDispositivoPlaguicida[]
+
+  @@map("tipos_dispositivo")
+}
+
+model TipoDispositivoOrganismo {
+  id                Int @id @default(autoincrement())
+  tipoDispositivoId Int @map("tipo_dispositivo_id")
+  organismoId       Int @map("organismo_id")
+
+  tipoDispositivo TipoDispositivo @relation(fields: [tipoDispositivoId], references: [id])
+  organismo       Organismo       @relation(fields: [organismoId], references: [id])
+
+  @@index([tipoDispositivoId])
+  @@index([organismoId])
+  @@map("tipos_dispositivo_organismo")
+}
+
+model TipoDispositivoAccion {
+  id                Int @id @default(autoincrement())
+  tipoDispositivoId Int @map("tipo_dispositivo_id")
+  accionId          Int @map("accion_id")
+
+  tipoDispositivo TipoDispositivo @relation(fields: [tipoDispositivoId], references: [id])
+  accion          Accion          @relation(fields: [accionId], references: [id])
+
+  @@index([tipoDispositivoId])
+  @@index([accionId])
+  @@map("tipos_dispositivo_acciones")
+}
+
+model TipoDispositivoCambio {
+  id                Int @id @default(autoincrement())
+  tipoDispositivoId Int @map("tipo_dispositivo_id")
+  cambioId          Int @map("cambio_id")
+
+  tipoDispositivo TipoDispositivo @relation(fields: [tipoDispositivoId], references: [id])
+  cambio          Cambio          @relation(fields: [cambioId], references: [id])
+
+  @@index([tipoDispositivoId])
+  @@index([cambioId])
+  @@map("tipos_dispositivo_cambios")
+}
+
+model TipoDispositivoCondicion {
+  id                Int @id @default(autoincrement())
+  tipoDispositivoId Int @map("tipo_dispositivo_id")
+  condicionId       Int @map("condicion_id")
+
+  tipoDispositivo TipoDispositivo @relation(fields: [tipoDispositivoId], references: [id])
+  condicion       Condicion       @relation(fields: [condicionId], references: [id])
+
+  @@index([tipoDispositivoId])
+  @@index([condicionId])
+  @@map("tipos_dispositivo_condiciones")
+}
+
+model TipoDispositivoAccionCorrectiva {
+  id                Int @id @default(autoincrement())
+  tipoDispositivoId Int @map("tipo_dispositivo_id")
+  correctivaId      Int @map("correctiva_id")
+
+  tipoDispositivo TipoDispositivo  @relation(fields: [tipoDispositivoId], references: [id])
+  correctiva      AccionCorrectiva @relation(fields: [correctivaId], references: [id])
+
+  @@index([tipoDispositivoId])
+  @@index([correctivaId])
+  @@map("tipos_dispositivo_acciones_correctivas")
+}
+
+model TipoDispositivoOrganismoEvidencia {
+  id                Int @id @default(autoincrement())
+  tipoDispositivoId Int @map("tipo_dispositivo_id")
+  evidenciaId       Int @map("evidencia_id")
+
+  tipoDispositivo TipoDispositivo    @relation(fields: [tipoDispositivoId], references: [id])
+  evidencia       OrganismoEvidencia @relation(fields: [evidenciaId], references: [id])
+
+  @@index([tipoDispositivoId])
+  @@index([evidenciaId])
+  @@map("tipos_dispositivo_organismo_evidencia")
+}
+
+model TipoDispositivoPlaguicida {
+  id                Int @id @default(autoincrement())
+  tipoDispositivoId Int @map("tipo_dispositivo_id")
+  plaguicidaId      Int @map("plaguicida_id")
+
+  tipoDispositivo TipoDispositivo    @relation(fields: [tipoDispositivoId], references: [id])
+  plaguicida      ProductoPlaguicida @relation(fields: [plaguicidaId], references: [id])
+
+  @@unique([tipoDispositivoId, plaguicidaId])
+  @@index([plaguicidaId])
+  @@map("tipos_dispositivo_plaguicida")
+}
+
+model OrganismoEvidencia {
+  id     Int    @id @default(autoincrement())
+  codigo String @unique
+  nombre String
+
+  tipos        TipoDispositivoOrganismoEvidencia[]
+  inspecciones InspeccionEvidencia[]
+
+  @@map("organismos_evidencia")
+}
+
+model Dispositivo {
+  id               Int      @id @default(autoincrement())
+  instalacionId    Int      @map("instalacion_id")
+  tipoId           Int      @map("tipo_id")
+  codigo           String   @unique
+  qrToken          String   @unique @map("qr_token")
+  ubicacion        String
+  estado           String
+  fechaInstalacion DateTime @map("fecha_instalacion")
+
+  instalacion  Instalacion             @relation(fields: [instalacionId], references: [id])
+  tipo         TipoDispositivo         @relation(fields: [tipoId], references: [id])
+  servicios    ServicioDispositivo[]
+  inspecciones Inspeccion[]
+  movimientos  DispositivoMovimiento[]
+
+  @@index([instalacionId])
+  @@index([tipoId])
+  @@map("dispositivos")
+}
+
+model Servicio {
+  id            Int       @id @default(autoincrement())
+  instalacionId Int       @map("instalacion_id")
+  tecnicoId     Int       @map("tecnico_id")
+  folio         String    @unique
+  estado        String
+  inicio        DateTime
+  fin           DateTime?
+  observaciones String?   @db.Text
+
+  instalacion  Instalacion           @relation(fields: [instalacionId], references: [id])
+  tecnico      Usuario               @relation("ServicioResponsable", fields: [tecnicoId], references: [id])
+  dispositivos ServicioDispositivo[]
+  inspecciones Inspeccion[]
+  firmas       Firma[]
+  reportes     Reporte[]
+  tecnicos     ServicioTecnico[]
+
+  @@index([instalacionId])
+  @@index([tecnicoId])
+  @@map("servicios")
+}
+
+model ServicioDispositivo {
+  id            Int     @id @default(autoincrement())
+  servicioId    Int     @map("servicio_id")
+  dispositivoId Int     @map("dispositivo_id")
+  estado        String
+  motivoOmision String? @map("motivo_omision") @db.Text
+
+  servicio    Servicio    @relation(fields: [servicioId], references: [id])
+  dispositivo Dispositivo @relation(fields: [dispositivoId], references: [id])
+
+  @@index([servicioId])
+  @@index([dispositivoId])
+  @@map("servicio_dispositivos")
+}
+
+model Inspeccion {
+  id            Int      @id @default(autoincrement())
+  servicioId    Int      @map("servicio_id")
+  dispositivoId Int      @map("dispositivo_id")
+  tecnicoId     Int      @map("tecnico_id")
+  fecha         DateTime
+  estado        String
+  observaciones String?  @db.Text
+
+  servicio     Servicio               @relation(fields: [servicioId], references: [id])
+  dispositivo  Dispositivo            @relation(fields: [dispositivoId], references: [id])
+  tecnico      Usuario                @relation("InspeccionTecnico", fields: [tecnicoId], references: [id])
+  organismos   InspeccionOrganismo[]
+  evidencias   InspeccionEvidencia[]
+  acciones     InspeccionAccion[]
+  condiciones  InspeccionCondicion[]
+  correctivas  InspeccionCorrectiva[]
+  aplicaciones AplicacionProducto[]
+  cambios      InspeccionCambio[]
+
+  @@index([servicioId])
+  @@index([dispositivoId])
+  @@index([tecnicoId])
+  @@map("inspecciones")
+}
+
+model InspeccionEvidencia {
+  id                   Int @id @default(autoincrement())
+  inspeccionId         Int @map("inspeccion_id")
+  organismoEvidenciaId Int @map("organismo_evidencia_id")
+  cantidad             Int
+
+  inspeccion         Inspeccion         @relation(fields: [inspeccionId], references: [id])
+  organismoEvidencia OrganismoEvidencia @relation(fields: [organismoEvidenciaId], references: [id])
+
+  @@index([inspeccionId])
+  @@index([organismoEvidenciaId])
+  @@map("inspeccion_evidencia")
+}
+
+model DispositivoMovimiento {
+  id            Int      @id @default(autoincrement())
+  dispositivoId Int      @map("dispositivo_id")
+  instalacionId Int      @map("instalacion_id")
+  ubicacion     String
+  fecha         DateTime
+
+  dispositivo Dispositivo @relation(fields: [dispositivoId], references: [id])
+  instalacion Instalacion @relation(fields: [instalacionId], references: [id])
+
+  @@index([dispositivoId])
+  @@index([instalacionId])
+  @@map("dispositivo_movimientos")
+}
+
+model OrganismoFamilia {
+  id     Int    @id @default(autoincrement())
+  nombre String
+
+  organismos Organismo[]
+
+  @@map("organismo_familia")
+}
+
+model Organismo {
+  id             Int    @id @default(autoincrement())
+  codigo         String
+  nombre         String
+  organismoFamId Int    @map("organismo_fam_id")
+
+  familia      OrganismoFamilia           @relation(fields: [organismoFamId], references: [id], onDelete: Restrict)
+  inspecciones InspeccionOrganismo[]
+  tipos        TipoDispositivoOrganismo[]
+
+  @@unique([codigo, organismoFamId])
+  @@index([organismoFamId])
+  @@map("organismos")
+}
+
+model InspeccionOrganismo {
+  id           Int @id @default(autoincrement())
+  inspeccionId Int @map("inspeccion_id")
+  organismoId  Int @map("organismo_id")
+  cantidad     Int
+
+  inspeccion Inspeccion @relation(fields: [inspeccionId], references: [id])
+  organismo  Organismo  @relation(fields: [organismoId], references: [id])
+
+  @@index([inspeccionId])
+  @@index([organismoId])
+  @@map("inspeccion_organismos")
+}
+
+model Accion {
+  id     Int    @id @default(autoincrement())
+  codigo String @unique
+  nombre String
+
+  inspecciones InspeccionAccion[]
+  tipos        TipoDispositivoAccion[]
+
+  @@map("acciones")
+}
+
+model InspeccionAccion {
+  id           Int @id @default(autoincrement())
+  inspeccionId Int @map("inspeccion_id")
+  accionId     Int @map("accion_id")
+
+  inspeccion Inspeccion @relation(fields: [inspeccionId], references: [id])
+  accion     Accion     @relation(fields: [accionId], references: [id])
+
+  @@index([inspeccionId])
+  @@index([accionId])
+  @@map("inspeccion_acciones")
+}
+
+model Cambio {
+  id     Int    @id @default(autoincrement())
+  codigo String @unique
+  nombre String
+
+  inspecciones InspeccionCambio[]
+  tipos        TipoDispositivoCambio[]
+
+  @@map("cambios")
+}
+
+model InspeccionCambio {
+  id           Int @id @default(autoincrement())
+  inspeccionId Int @map("inspeccion_id")
+  cambioId     Int @map("cambio_id")
+
+  inspeccion Inspeccion @relation(fields: [inspeccionId], references: [id])
+  cambio     Cambio     @relation(fields: [cambioId], references: [id])
+
+  @@index([inspeccionId])
+  @@index([cambioId])
+  @@map("inspeccion_cambios")
+}
+
+model Condicion {
+  id     Int    @id @default(autoincrement())
+  codigo String @unique
+  nombre String
+
+  inspecciones InspeccionCondicion[]
+  tipos        TipoDispositivoCondicion[]
+
+  @@map("condiciones")
+}
+
+model InspeccionCondicion {
+  id           Int @id @default(autoincrement())
+  inspeccionId Int @map("inspeccion_id")
+  condicionId  Int @map("condicion_id")
+
+  inspeccion Inspeccion @relation(fields: [inspeccionId], references: [id])
+  condicion  Condicion  @relation(fields: [condicionId], references: [id])
+
+  @@index([inspeccionId])
+  @@index([condicionId])
+  @@map("inspeccion_condiciones")
+}
+
+model AccionCorrectiva {
+  id     Int    @id @default(autoincrement())
+  codigo String @unique
+  nombre String
+
+  inspecciones InspeccionCorrectiva[]
+  tipos        TipoDispositivoAccionCorrectiva[]
+
+  @@map("acciones_correctivas")
+}
+
+model InspeccionCorrectiva {
+  id           Int @id @default(autoincrement())
+  inspeccionId Int @map("inspeccion_id")
+  correctivaId Int @map("correctiva_id")
+
+  inspeccion Inspeccion       @relation(fields: [inspeccionId], references: [id])
+  correctiva AccionCorrectiva @relation(fields: [correctivaId], references: [id])
+
+  @@index([inspeccionId])
+  @@index([correctivaId])
+  @@map("inspeccion_correctivas")
+}
+
+model ProductoPlaguicida {
+  id                Int    @id @default(autoincrement())
+  nombre            String
+  registroSanitario String @map("registro_sanitario")
+  unidad            String
+
+  aplicaciones     AplicacionProducto[]
+  tiposDispositivo TipoDispositivoPlaguicida[]
+
+  @@map("productos_plaguicidas")
+}
+
+model AplicacionProducto {
+  id           Int     @id @default(autoincrement())
+  inspeccionId Int     @map("inspeccion_id")
+  productoId   Int     @map("producto_id")
+  cantidad     Decimal @db.Decimal(12, 3)
+  metodo       String
+  dosis        String
+  ubicacion    String
+
+  inspeccion Inspeccion         @relation(fields: [inspeccionId], references: [id])
+  producto   ProductoPlaguicida @relation(fields: [productoId], references: [id])
+
+  @@index([inspeccionId])
+  @@index([productoId])
+  @@map("aplicaciones_producto")
+}
+
+model Firma {
+  id             Int      @id @default(autoincrement())
+  servicioId     Int      @map("servicio_id")
+  usuarioId      Int      @map("usuario_id")
+  tipoFirmante   String   @map("tipo_firmante")
+  nombreFirmante String   @map("nombre_firmante")
+  archivoUrl     String   @map("archivo_url")
+  fecha          DateTime
+
+  servicio Servicio @relation(fields: [servicioId], references: [id])
+  usuario  Usuario  @relation(fields: [usuarioId], references: [id])
+
+  @@index([servicioId])
+  @@index([usuarioId])
+  @@map("firmas")
+}
+
+model Reporte {
+  id         Int      @id @default(autoincrement())
+  servicioId Int      @map("servicio_id")
+  /// El diagrama lo marca como FK, sin tabla de tipos de reporte.
+  tipoId     Int      @map("tipo_id")
+  folio      String
+  archivoUrl String   @map("archivo_url")
+  generadoEn DateTime @map("generado_en")
+
+  servicio  Servicio         @relation(fields: [servicioId], references: [id])
+  versiones ReporteVersion[]
+
+  @@index([servicioId])
+  @@map("reportes")
+}
+
+model ReporteVersion {
+  id         Int      @id @default(autoincrement())
+  reporteId  Int      @map("reporte_id")
+  version    Int
+  archivoUrl String   @map("archivo_url")
+  generadoEn DateTime @map("generado_en")
+
+  reporte Reporte @relation(fields: [reporteId], references: [id])
+
+  @@index([reporteId])
+  @@map("reporte_versiones")
+}
+
+model ServicioTecnico {
+  id         Int @id @default(autoincrement())
+  servicioId Int @map("servicio_id")
+  usuarioId  Int @map("usuario_id")
+
+  servicio Servicio @relation(fields: [servicioId], references: [id])
+  usuario  Usuario  @relation(fields: [usuarioId], references: [id])
+
+  @@index([servicioId])
+  @@index([usuarioId])
+  @@map("servicio_tecnicos")
+}
+
+model AuditoriaEvento {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int      @map("usuario_id")
+  entidad   String
+  entidadId Int      @map("entidad_id")
+  accion    String
+  fecha     DateTime
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@index([usuarioId])
+  @@index([entidad, entidadId])
+  @@map("auditoria_eventos")
+}

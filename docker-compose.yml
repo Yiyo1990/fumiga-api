@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: sifumiga
+    ports:
+      - "5432:5432"
+    volumes:
+      - sifumiga_pg:/var/lib/postgresql/data
+
+volumes:
+  sifumiga_pg:
