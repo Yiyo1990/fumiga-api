@@ -1,0 +1,111 @@
+services:
+  postgres-sifumiga:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Define POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?Define POSTGRES_DB}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - sifumiga-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  migrate-sifumiga:
+    image: api-sifumiga:prod
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+    command: ["npx", "prisma", "migrate", "deploy"]
+    env_file:
+      - .env.production
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Define DATABASE_URL}
+    depends_on:
+      postgres-sifumiga:
+        condition: service_healthy
+    networks:
+      - sifumiga-network
+    restart: "no"
+
+  api-sifumiga:
+    image: api-sifumiga:prod
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT:-3000}
+      DATABASE_URL: ${DATABASE_URL:?Define DATABASE_URL}
+      SIGNATURE_STORAGE_DIR: /app/storage/firmas
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
+    volumes:
+      - signatures-data:/app/storage/firmas
+    depends_on:
+      postgres-sifumiga:
+        condition: service_healthy
+      migrate-sifumiga:
+        condition: service_completed_successfully
+    networks:
+      - sifumiga-network
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/v1/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  seed-sifumiga:
+    profiles: ["seed"]
+    image: api-sifumiga:build
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: build
+    command: ["npx", "prisma", "db", "seed"]
+    env_file:
+      - .env.production
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Define DATABASE_URL}
+    depends_on:
+      migrate-sifumiga:
+        condition: service_completed_successfully
+    networks:
+      - sifumiga-network
+    restart: "no"
+
+networks:
+  sifumiga-network:
+    name: sifumiga-network
+
+volumes:
+  postgres-data:
+  signatures-data:
