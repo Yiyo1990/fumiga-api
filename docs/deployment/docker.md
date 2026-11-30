@@ -63,13 +63,32 @@ docker compose --env-file .env.production -f docker-compose.prod.yml run --rm mi
 
 ## 6. Seed inicial
 
-El seed no corre al reiniciar. Ejecútalo una vez, cuando la base ya migró, y solo si `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD` están definidas en `.env.production`.
+El seed no corre al reiniciar. Ejecútalo una vez, cuando la base ya migró, y solo si `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD` están definidas. Si el administrador ya existe, el seed no cambia su contraseña.
+
+En local, con el código fuente:
+
+```bash
+npx prisma db seed
+```
+
+En la imagen de producción el seed ya está compilado. No usa `tsx` ni la carpeta `src`.
 
 ```bash
 docker compose --env-file .env.production -f docker-compose.prod.yml --profile seed run --rm seed-sifumiga
 ```
 
-Ese comando usa la etapa de compilación, donde están Prisma, `tsx` y el código del seed. Si el administrador ya existe, el seed no cambia su contraseña. Quita o vacía la contraseña del seed cuando termines.
+Ese comando ejecuta `npm run seed:prod`, que arranca `dist/prisma/seed.js`.
+
+## 6.1 Railway
+
+Desde la shell del servicio, con la base ya migrada:
+
+```bash
+npx prisma migrate deploy
+npm run seed:prod
+```
+
+`migrate deploy` aplica las migraciones pendientes y no borra datos. `seed:prod` no forma parte del arranque del contenedor. Quita o vacía `SEED_ADMIN_PASSWORD` cuando el administrador ya exista.
 
 ## 7. Iniciar el API
 

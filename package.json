@@ -24,6 +24,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "db:seed": "prisma db seed",
+    "seed:build": "tsc -p tsconfig.seed.json",
+    "seed:prod": "node dist/prisma/seed.js",
     "postinstall": "prisma generate"
   },
   "dependencies": {

@@ -85,12 +85,12 @@ services:
 
   seed-sifumiga:
     profiles: ["seed"]
-    image: api-sifumiga:build
+    image: api-sifumiga:prod
     build:
       context: .
       dockerfile: Dockerfile
-      target: build
-    command: ["npx", "prisma", "db", "seed"]
+      target: runner
+    command: ["npm", "run", "seed:prod"]
     env_file:
       - .env.production
     environment:

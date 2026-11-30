@@ -11,9 +11,11 @@ COPY prisma.config.ts ./
 RUN npm ci
 
 FROM deps AS build
-COPY nest-cli.json tsconfig.json tsconfig.build.json ./
+COPY nest-cli.json tsconfig.json tsconfig.build.json tsconfig.seed.json ./
 COPY src ./src
-RUN npx prisma generate && npm run build
+RUN npx prisma generate && npm run build && npm run seed:build \
+  && test -f dist/prisma/seed.js \
+  && test -f dist/src/auth/password.js
 
 FROM build AS production-deps
 RUN npm prune --omit=dev \
@@ -39,7 +41,9 @@ COPY docker/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod 755 /usr/local/bin/docker-entrypoint.sh \
   && mkdir -p /app/storage/firmas \
   && chown -R nestjs:nodejs /app \
-  && test -f /app/dist/main.js
+  && test -f /app/dist/main.js \
+  && test -f /app/dist/prisma/seed.js \
+  && test -f /app/dist/src/auth/password.js
 EXPOSE 3000
 ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["node", "dist/main.js"]
